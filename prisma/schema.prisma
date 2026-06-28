@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Person {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  createdAt     DateTime       @default(now())
+  sneezeRecords SneezeRecord[]
+}
+
+model SneezeRecord {
+  id          String   @id @default(cuid())
+  personId    String
+  person      Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  date        String
+  sneezeCount Int      @default(0)
+  wasSick     Boolean  @default(false)
+  mood        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([personId, date])
+}
+
+model Settings {
+  id             String @id @default("singleton")
+  dailyThreshold Int    @default(10)
+}

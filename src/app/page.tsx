@@ -1,65 +1,154 @@
-import Image from "next/image";
+"use client";
+import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import PersonCard from "@/components/PersonCard";
+import AddPersonDialog from "@/components/AddPersonDialog";
+import ThresholdSettingsDialog from "@/components/ThresholdSettingsDialog";
+import { today } from "@/lib/date";
+
+interface Person {
+  id: string;
+  name: string;
+}
+
+interface SneezeRecord {
+  personId: string;
+  sneezeCount: number;
+}
+
+interface Settings {
+  dailyThreshold: number;
+}
 
 export default function Home() {
+  const [people, setPeople] = useState<Person[]>([]);
+  const [todayRecords, setTodayRecords] = useState<Record<string, number>>({});
+  const [threshold, setThreshold] = useState(10);
+  const [addOpen, setAddOpen] = useState(false);
+  const [thresholdOpen, setThresholdOpen] = useState(false);
+
+  const fetchAll = useCallback(async () => {
+    const [peopleRes, recordsRes, settingsRes] = await Promise.all([
+      fetch("/api/people"),
+      fetch(`/api/sneeze-records?date=${today()}`),
+      fetch("/api/settings"),
+    ]);
+    const [peopleData, recordsData, settingsData] = await Promise.all([
+      peopleRes.json() as Promise<Person[]>,
+      recordsRes.json() as Promise<SneezeRecord[]>,
+      settingsRes.json() as Promise<Settings>,
+    ]);
+
+    setPeople(peopleData);
+    setThreshold(settingsData.dailyThreshold);
+
+    const map: Record<string, number> = {};
+    for (const r of recordsData) map[r.personId] = r.sneezeCount;
+    setTodayRecords(map);
+  }, []);
+
+  useEffect(() => {
+    fetchAll();
+    const interval = setInterval(fetchAll, 30_000);
+    return () => clearInterval(interval);
+  }, [fetchAll]);
+
+  async function handleAddPerson(name: string) {
+    const res = await fetch("/api/people", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error ?? "Failed to add person");
+    }
+    await fetchAll();
+  }
+
+  async function handleSneeze(personId: string) {
+    await fetch("/api/sneeze-records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ personId }),
+    });
+    setTodayRecords((prev) => ({ ...prev, [personId]: (prev[personId] ?? 0) + 1 }));
+  }
+
+  async function handleDelete(personId: string) {
+    if (!confirm("Remove this person and all their records?")) return;
+    await fetch(`/api/people/${personId}`, { method: "DELETE" });
+    await fetchAll();
+  }
+
+  async function handleSaveThreshold(value: number) {
+    await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dailyThreshold: value }),
+    });
+    setThreshold(value);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-background">
+      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl">🤧</span>
+            <h1 className="text-xl font-bold">Sneezarator</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setThresholdOpen(true)}>
+              ⚙ Threshold: {threshold}
+            </Button>
+            <Link href="/dashboard">
+              <Button variant="outline" size="sm">📊 Dashboard</Button>
+            </Link>
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              + Add Person
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </header>
+
+      <div className="mx-auto max-w-5xl px-4 py-8">
+        {people.length === 0 ? (
+          <div className="flex flex-col items-center gap-4 py-20 text-center text-muted-foreground">
+            <span className="text-6xl">🤧</span>
+            <p className="text-lg">No people yet. Add someone to start tracking!</p>
+            <Button onClick={() => setAddOpen(true)}>+ Add Person</Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {people.map((person) => (
+              <PersonCard
+                key={person.id}
+                id={person.id}
+                name={person.name}
+                todayCount={todayRecords[person.id] ?? 0}
+                threshold={threshold}
+                onSneeze={handleSneeze}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <AddPersonDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onAdd={handleAddPerson}
+      />
+
+      <ThresholdSettingsDialog
+        open={thresholdOpen}
+        onOpenChange={setThresholdOpen}
+        currentThreshold={threshold}
+        onSave={handleSaveThreshold}
+      />
+    </main>
   );
 }
