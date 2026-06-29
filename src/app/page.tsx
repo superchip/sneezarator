@@ -1,25 +1,14 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import PersonCard from "@/components/PersonCard";
 import AddPersonDialog from "@/components/AddPersonDialog";
 import ThresholdSettingsDialog from "@/components/ThresholdSettingsDialog";
 import { today } from "@/lib/date";
 
-interface Person {
-  id: string;
-  name: string;
-}
-
-interface SneezeRecord {
-  personId: string;
-  sneezeCount: number;
-}
-
-interface Settings {
-  dailyThreshold: number;
-}
+interface Person { id: string; name: string; }
+interface SneezeRecord { personId: string; sneezeCount: number; }
+interface Settings { dailyThreshold: number; }
 
 export default function Home() {
   const [people, setPeople] = useState<Person[]>([]);
@@ -39,10 +28,8 @@ export default function Home() {
       recordsRes.json() as Promise<SneezeRecord[]>,
       settingsRes.json() as Promise<Settings>,
     ]);
-
     setPeople(peopleData);
     setThreshold(settingsData.dailyThreshold);
-
     const map: Record<string, number> = {};
     for (const r of recordsData) map[r.personId] = r.sneezeCount;
     setTodayRecords(map);
@@ -92,36 +79,204 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">🤧</span>
-            <h1 className="text-xl font-bold">Sneezarator</h1>
+    <main className="min-h-screen">
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+          padding: "14px 24px",
+          background: "rgba(255,255,255,0.8)",
+          backdropFilter: "blur(8px)",
+          WebkitBackdropFilter: "blur(8px)",
+          borderBottom: "1px solid #e5e7eb",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+          <span
+            className="snz-logo"
+            style={{ fontSize: 26, display: "inline-block", cursor: "default" }}
+          >
+            🤧
+          </span>
+          <div style={{ display: "flex", flexDirection: "column", lineHeight: 1 }}>
+            <span
+              style={{
+                fontFamily: "var(--font-fredoka)",
+                fontWeight: 700,
+                fontSize: 21,
+                letterSpacing: "-0.01em",
+                color: "#4338ca",
+              }}
+            >
+              Sneezarator
+            </span>
+            <span style={{ fontSize: 11, color: "#9ca3af", fontWeight: 500, marginTop: 3 }}>
+              one sneeze at a time · bless you 💙
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setThresholdOpen(true)}>
-              ⚙ Threshold: {threshold}
-            </Button>
-            <Link href="/dashboard">
-              <Button variant="outline" size="sm">📊 Dashboard</Button>
-            </Link>
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              + Add Person
-            </Button>
-          </div>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button
+            className="snz-pill"
+            onClick={() => setThresholdOpen(true)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "8px 14px",
+              borderRadius: 999,
+              border: "1px solid #e5e7eb",
+              background: "#fff",
+              color: "#374151",
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            ⚙ Threshold: {threshold}
+          </button>
+          <Link href="/dashboard">
+            <button
+              className="snz-pill"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 14px",
+                borderRadius: 999,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+                color: "#374151",
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              📊 Dashboard
+            </button>
+          </Link>
+          <Link href="/achievements">
+            <button
+              className="snz-pill"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 14px",
+                borderRadius: 999,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+                color: "#374151",
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              🏆 Trophies
+            </button>
+          </Link>
+          <button
+            className="snz-prim"
+            onClick={() => setAddOpen(true)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "8px 16px",
+              borderRadius: 999,
+              border: "none",
+              background: "linear-gradient(135deg, #4f46e5, #4338ca)",
+              color: "#fff",
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: "pointer",
+              boxShadow: "0 3px 10px rgba(67,56,202,0.35)",
+            }}
+          >
+            + Add Person
+          </button>
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div style={{ maxWidth: 1000, margin: "0 auto", padding: 32 }}>
+        <div style={{ marginBottom: 28 }}>
+          <div
+            style={{
+              fontFamily: "var(--font-fredoka)",
+              fontWeight: 600,
+              fontSize: 28,
+              color: "#4338ca",
+              lineHeight: 1,
+            }}
+          >
+            {new Date().toLocaleDateString("en-US", { weekday: "long" })}
+          </div>
+          <div style={{ fontSize: 14, color: "#9ca3af", marginTop: 4 }}>
+            {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+          </div>
+        </div>
         {people.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 py-20 text-center text-muted-foreground">
-            <span className="text-6xl">🤧</span>
-            <p className="text-lg">No people yet. Add someone to start tracking!</p>
-            <Button onClick={() => setAddOpen(true)}>+ Add Person</Button>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 16,
+              textAlign: "center",
+              padding: "90px 20px",
+            }}
+          >
+            <div style={{ fontSize: 72, animation: "snz-float 3s ease-in-out infinite" }}>🤧</div>
+            <div
+              style={{
+                fontFamily: "var(--font-fredoka)",
+                fontWeight: 600,
+                fontSize: 19,
+                color: "#4338ca",
+              }}
+            >
+              It&apos;s quiet in here…
+            </div>
+            <div style={{ color: "#9ca3af", fontSize: 14 }}>
+              No people yet. Add someone to start tracking those sneezes!
+            </div>
+            <button
+              className="snz-prim"
+              onClick={() => setAddOpen(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "11px 20px",
+                borderRadius: 999,
+                border: "none",
+                background: "linear-gradient(135deg, #4f46e5, #4338ca)",
+                color: "#fff",
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: "pointer",
+                boxShadow: "0 3px 10px rgba(67,56,202,0.35)",
+              }}
+            >
+              + Add Person
+            </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+              gap: 20,
+            }}
+          >
             {people.map((person) => (
               <PersonCard
                 key={person.id}
@@ -137,12 +292,7 @@ export default function Home() {
         )}
       </div>
 
-      <AddPersonDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        onAdd={handleAddPerson}
-      />
-
+      <AddPersonDialog open={addOpen} onOpenChange={setAddOpen} onAdd={handleAddPerson} />
       <ThresholdSettingsDialog
         open={thresholdOpen}
         onOpenChange={setThresholdOpen}

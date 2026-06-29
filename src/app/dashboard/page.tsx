@@ -1,10 +1,9 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -29,6 +28,7 @@ interface SneezeRecord {
 export default function DashboardPage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [records, setRecords] = useState<SneezeRecord[]>([]);
+  const [threshold, setThreshold] = useState(10);
   const [filterPerson, setFilterPerson] = useState("all");
   const [filterStart, setFilterStart] = useState("");
   const [filterEnd, setFilterEnd] = useState("");
@@ -40,16 +40,19 @@ export default function DashboardPage() {
     if (filterPerson && filterPerson !== "all") params.set("personId", filterPerson);
     if (filterStart) params.set("startDate", filterStart);
     if (filterEnd) params.set("endDate", filterEnd);
-    const [peopleRes, recordsRes] = await Promise.all([
+    const [peopleRes, recordsRes, settingsRes] = await Promise.all([
       fetch("/api/people"),
       fetch(`/api/sneeze-records?${params.toString()}`),
+      fetch("/api/settings"),
     ]);
-    const [peopleData, recordsData] = await Promise.all([
+    const [peopleData, recordsData, settingsData] = await Promise.all([
       peopleRes.json(),
       recordsRes.json(),
+      settingsRes.json(),
     ]);
     setPeople(peopleData);
     setRecords(recordsData);
+    setThreshold(settingsData.dailyThreshold);
   }, [filterPerson, filterStart, filterEnd]);
 
   useEffect(() => { fetchRecords(); }, [fetchRecords]);
@@ -67,7 +70,6 @@ export default function DashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ personId: data.personId, date: data.date }),
       });
-      // then update count/sick/mood
       const res2 = await fetch(`/api/sneeze-records?personId=${data.personId}&date=${data.date}`);
       const recs: SneezeRecord[] = await res2.json();
       if (recs[0]) {
@@ -97,104 +99,265 @@ export default function DashboardPage() {
     setFormOpen(true);
   }
 
-  function handleExport() {
-    window.location.href = "/api/export";
-  }
-
   return (
-    <main className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Link href="/">
-              <Button variant="ghost" size="sm">← Tracker</Button>
-            </Link>
-            <div className="flex items-center gap-2">
-              <span className="text-xl">📊</span>
-              <h1 className="text-xl font-bold">Dashboard</h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleExport}>
-              ⬇ Export CSV
-            </Button>
-            <Button size="sm" onClick={openAdd}>
-              + Add Record
-            </Button>
-          </div>
+    <main className="min-h-screen">
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+          padding: "14px 24px",
+          background: "rgba(255,255,255,0.8)",
+          backdropFilter: "blur(8px)",
+          WebkitBackdropFilter: "blur(8px)",
+          borderBottom: "1px solid #e5e7eb",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <Link href="/">
+            <button
+              onMouseEnter={(e) => { e.currentTarget.style.background = "#f3f4f6"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "6px 10px",
+                borderRadius: 8,
+                border: "none",
+                background: "transparent",
+                color: "#374151",
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: "pointer",
+                transition: "background 0.15s ease",
+              }}
+            >
+              ← Tracker
+            </button>
+          </Link>
+          <span style={{ fontSize: 20 }}>📊</span>
+          <span
+            style={{
+              fontFamily: "var(--font-fredoka)",
+              fontWeight: 700,
+              fontSize: 21,
+              letterSpacing: "-0.01em",
+              color: "#4338ca",
+            }}
+          >
+            Dashboard
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Link href="/achievements">
+            <button
+              className="snz-pill"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 14px",
+                borderRadius: 999,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+                color: "#374151",
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              🏆 Trophies
+            </button>
+          </Link>
+          <button
+            className="snz-pill"
+            onClick={() => { window.location.href = "/api/export"; }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "8px 14px",
+              borderRadius: 999,
+              border: "1px solid #e5e7eb",
+              background: "#fff",
+              color: "#374151",
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            ⬇ Export CSV
+          </button>
+          <button
+            className="snz-prim"
+            onClick={openAdd}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "8px 16px",
+              borderRadius: 999,
+              border: "none",
+              background: "linear-gradient(135deg, #4f46e5, #4338ca)",
+              color: "#fff",
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: "pointer",
+              boxShadow: "0 3px 10px rgba(67,56,202,0.35)",
+            }}
+          >
+            + Add Record
+          </button>
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 py-6 space-y-4">
-        {/* Filters */}
-        <div className="flex flex-wrap gap-3 items-end">
-          <div className="space-y-1">
-            <Label>Person</Label>
-            <Select value={filterPerson} onValueChange={(v) => setFilterPerson(v ?? "all")}>
-              <SelectTrigger className="w-40">
-                <span>
-                  {filterPerson === "all"
-                    ? "All people"
-                    : people.find((p) => p.id === filterPerson)?.name ?? "All people"}
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All people</SelectItem>
-                {people.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label>From</Label>
-            <Input type="date" value={filterStart} onChange={(e) => setFilterStart(e.target.value)} className="w-36" />
-          </div>
-          <div className="space-y-1">
-            <Label>To</Label>
-            <Input type="date" value={filterEnd} onChange={(e) => setFilterEnd(e.target.value)} className="w-36" />
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => { setFilterPerson("all"); setFilterStart(""); setFilterEnd(""); }}
-          >
-            Clear
-          </Button>
+      {/* Filter bar */}
+      <div
+        style={{
+          maxWidth: 1200,
+          margin: "0 auto",
+          padding: "20px 24px 0",
+          display: "flex",
+          alignItems: "center",
+          gap: 18,
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Label style={{ fontSize: 13, color: "#6b7280", fontWeight: 500 }}>Person</Label>
+          <Select value={filterPerson} onValueChange={(v) => setFilterPerson(v ?? "all")}>
+            <SelectTrigger
+              className="w-36"
+              style={{ fontSize: 13, borderRadius: 8, borderColor: "#e5e7eb" }}
+            >
+              <span>
+                {filterPerson === "all"
+                  ? "All people"
+                  : people.find((p) => p.id === filterPerson)?.name ?? "All people"}
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All people</SelectItem>
+              {people.map((p) => (
+                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Label style={{ fontSize: 13, color: "#6b7280", fontWeight: 500 }}>From</Label>
+          <Input
+            type="date"
+            value={filterStart}
+            onChange={(e) => setFilterStart(e.target.value)}
+            className="w-36"
+            style={{ fontSize: 13, borderRadius: 8, borderColor: "#e5e7eb" }}
+          />
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Label style={{ fontSize: 13, color: "#6b7280", fontWeight: 500 }}>To</Label>
+          <Input
+            type="date"
+            value={filterEnd}
+            onChange={(e) => setFilterEnd(e.target.value)}
+            className="w-36"
+            style={{ fontSize: 13, borderRadius: 8, borderColor: "#e5e7eb" }}
+          />
+        </div>
+        <button
+          onMouseEnter={(e) => { e.currentTarget.style.background = "#f3f4f6"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+          onClick={() => { setFilterPerson("all"); setFilterStart(""); setFilterEnd(""); }}
+          style={{
+            padding: "7px 12px",
+            borderRadius: 8,
+            border: "none",
+            background: "transparent",
+            color: "#6b7280",
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: "pointer",
+            transition: "background 0.15s ease",
+          }}
+        >
+          Clear
+        </button>
+      </div>
 
-        {/* Table */}
-        <div className="rounded-lg border">
+      {/* Table */}
+      <div style={{ maxWidth: 1200, margin: "18px auto 0", padding: "0 24px 40px" }}>
+        <div
+          style={{
+            border: "1px solid #e5e7eb",
+            borderRadius: 12,
+            overflow: "hidden",
+            background: "#fff",
+            boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
+          }}
+        >
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Person</TableHead>
-                <TableHead className="text-center">Sneezes</TableHead>
-                <TableHead className="text-center">Sick?</TableHead>
-                <TableHead className="text-center">Mood</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+              <TableRow style={{ background: "#f9fafb", borderBottom: "1px solid #e5e7eb" }}>
+                <TableHead style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em", color: "#6b7280", fontWeight: 600 }}>Date</TableHead>
+                <TableHead style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em", color: "#6b7280", fontWeight: 600 }}>Person</TableHead>
+                <TableHead className="text-center" style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em", color: "#6b7280", fontWeight: 600 }}>Sneezes</TableHead>
+                <TableHead className="text-center" style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em", color: "#6b7280", fontWeight: 600 }}>Sick?</TableHead>
+                <TableHead className="text-center" style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em", color: "#6b7280", fontWeight: 600 }}>Mood</TableHead>
+                <TableHead className="text-right" style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em", color: "#6b7280", fontWeight: 600 }}>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {records.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-10" style={{ color: "#9ca3af" }}>
                     No records found.
                   </TableCell>
                 </TableRow>
               ) : (
                 records.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="tabular-nums">{r.date}</TableCell>
-                    <TableCell className="font-medium">{r.person.name}</TableCell>
-                    <TableCell className="text-center tabular-nums">{r.sneezeCount}</TableCell>
-                    <TableCell className="text-center">{r.wasSick ? "✅" : "—"}</TableCell>
-                    <TableCell className="text-center text-xl">{r.mood ? moodEmoji(r.mood) : "—"}</TableCell>
+                  <TableRow key={r.id} style={{ borderBottom: "1px solid #f3f4f6" }}>
+                    <TableCell style={{ fontFamily: "var(--font-geist-mono), monospace", color: "#374151", fontSize: 13.5 }}>
+                      {r.date}
+                    </TableCell>
+                    <TableCell style={{ fontWeight: 600, fontSize: 13.5 }}>{r.person.name}</TableCell>
+                    <TableCell
+                      className="text-center tabular-nums"
+                      style={{
+                        fontSize: 13.5,
+                        color: r.sneezeCount >= threshold ? "#f43f5e" : "#111827",
+                        fontWeight: r.sneezeCount >= threshold ? 700 : 400,
+                      }}
+                    >
+                      {r.sneezeCount}
+                    </TableCell>
+                    <TableCell className="text-center" style={{ fontSize: 13.5 }}>{r.wasSick ? "✅" : "—"}</TableCell>
+                    <TableCell className="text-center" style={{ fontSize: 16 }}>{r.mood ? moodEmoji(r.mood) : "—"}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(r)}>✏️</Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDelete(r.id)} className="text-destructive hover:text-destructive">🗑️</Button>
+                        <button
+                          onClick={() => openEdit(r)}
+                          title="Edit"
+                          onMouseEnter={(e) => { e.currentTarget.style.background = "#f3f4f6"; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                          style={{ width: 30, height: 30, border: "none", background: "transparent", borderRadius: 6, cursor: "pointer", fontSize: 14, transition: "background 0.15s ease" }}
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          onClick={() => handleDelete(r.id)}
+                          title="Delete"
+                          onMouseEnter={(e) => { e.currentTarget.style.background = "#fff1f2"; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                          style={{ width: 30, height: 30, border: "none", background: "transparent", borderRadius: 6, cursor: "pointer", fontSize: 14, transition: "background 0.15s ease" }}
+                        >
+                          🗑️
+                        </button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -203,7 +366,9 @@ export default function DashboardPage() {
             </TableBody>
           </Table>
         </div>
-        <p className="text-xs text-muted-foreground">{records.length} record{records.length !== 1 ? "s" : ""}</p>
+        <div style={{ marginTop: 12, color: "#9ca3af", fontSize: 12 }}>
+          {records.length} record{records.length !== 1 ? "s" : ""}
+        </div>
       </div>
 
       <RecordFormDialog
